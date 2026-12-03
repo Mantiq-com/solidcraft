@@ -77,7 +77,8 @@ fn template(root: &Path) -> Result<String, String> {
     std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// Every file under `dir` (but `sw.js`, `build.json` and ON_DEMAND ones) as (URL path relative to `dir`, contents), sorted.
+/// Every served file under `dir` (but `sw.js`, `build.json` and ON_DEMAND ones) as (URL path relative to `dir`, contents), sorted.
+/// Trunk's lock file is outside its staging directory and must not change the manifest after the build is moved.
 fn list(dir: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
     fn walk(dir: &Path, prefix: &str, out: &mut Vec<(String, Vec<u8>)>) -> Result<(), String> {
         let rd = std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -87,7 +88,7 @@ fn list(dir: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
             let p = e.path();
             if p.is_dir() {
                 walk(&p, &format!("{name}/"), out)?;
-            } else if name != SW && name != BUILD && !ON_DEMAND.iter().any(|p| name.starts_with(p)) {
+            } else if name != SW && name != BUILD && name != ".trunk-lock" && !ON_DEMAND.iter().any(|p| name.starts_with(p)) {
                 out.push((name, std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))?));
             }
         }
@@ -171,6 +172,18 @@ mod tests {
         assert_eq!(build["version"], version.as_str());
         assert_eq!(build["files"][1], json!({ "file": "snippets/a.js", "sha256": sha256(b"abc") }));
         assert_eq!(build["files"][0]["file"], "index.html");
+    }
+
+    #[test]
+    fn moving_the_build_out_of_trunk_staging_keeps_its_manifest() {
+        let dir = std::env::temp_dir().join(format!("solidcraft-web-offline-lock-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("index.html"), "<html>").unwrap();
+        let before = generate(&crate::root(), &dir).unwrap();
+        std::fs::write(dir.join(".trunk-lock"), "").unwrap();
+        let after = generate(&crate::root(), &dir).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(before, after);
     }
 
     #[test]
