@@ -77,7 +77,56 @@ await app.request("document.import", {text: kept.text, name: "Bracket"});
 The 16 MiB limit on parameters applies to `document.import`'s `text`. A design that links other
 design files keeps those links as paths; the files themselves are not in `text`.
 
-## Upstream source and remaining differences
+## Upstream update of 2026-12-03
+
+The fork tracks [upstream `main` at `ba0189f952e1c9165557c3a3623f53a75763655c`](https://github.com/tangency-labs/solidcraft/commit/ba0189f952e1c9165557c3a3623f53a75763655c),
+retrieved on 2026-12-03. The latest stable release is
+[v0.54.1](https://github.com/tangency-labs/solidcraft/releases/tag/v0.54.1)
+(`c8cf30aafdb524964e11f46a48bc2ccd4009da0f`), on a separate release branch;
+the selected main branch declares `0.54.0`. Upstream's browser API still
+lacks direct memory-file reads and writes, so those methods and their tests
+remain necessary for embedded file exchange.
+
+The web release was built from `39580776e18992ccc9e97dd4cccf1e5c1964f57b`
+with Rust `1.102.0-nightly (852931e6d 2026-12-01)`, Trunk `0.22.2`
+and wasm-bindgen `0.2.129`. The package was regenerated after the offline
+manifest fix in `44da1cf32860c040f2603ed4bbed216b3a4ea58e`. The archive
+`solidcraft-web-0.54.0.zip` has SHA-256
+`717c4159e780f715b01d411e69405e008a31fa031d8b9c1a4d0238508dc3d6fd`;
+the Wasm file remained unchanged at
+`662d6adaaf407210b8264340fec071b992a1056bd593d275e80039e73fedbf77`.
+The offline build identity is `0.54.0-0e4c1f0e5225b3df`.
+
+Hosted Chrome checks passed the theme import, a 1,000 mm³ box, undo/redo,
+stale save acknowledgement refusal, current save acknowledgement,
+invalid import refusal, native and STEP round trips, cross-window typed
+arrays, memory-path refusals and disposal. No external requests, console
+errors, page exceptions or missing resources were observed. New native
+designs write `solidcraft/78`; the previously published `host-files-4`
+(`solidcraft/70`) opened the synthetic format-78 box with the same volume,
+and the new build opened that older native file and STEP file. Newer
+features may exceed the older reader's preservation capabilities.
+
+The official `web-api-test` passed. The first `web-offline-test --site
+dist/web` failed before browser launch because Trunk's `.trunk-lock`
+appears in the output directory after the staging hook. Regenerating
+the manifest on unmodified upstream with a synthetic site reproduced
+the change in file count and build identity. The new regression test
+failed before the fix and passed afterwards (all six offline generator
+unit tests passed). The generated manifest now excludes the lock file,
+and the package omits it. The full real-site offline browser test passed
+after regeneration with the fixed generator.
+
+The new `cargo xtask web-size --site dist/web` gate remains red:
+200,620,746 raw bytes and 70,837,516 gzip bytes exceed the respective
+189,856,160 and 67,711,381 byte limits. The exact unmodified upstream
+[Pages build](https://github.com/tangency-labs/solidcraft/actions/runs/47048505619/job/144061967661)
+reported the same gate failure (202,475,820 raw and 71,623,020 gzip bytes).
+The size budget is unchanged. This archive is not released or fully
+qualified until the size regression is resolved or reviewed by the
+maintainer.
+
+## Previous upstream source and remaining differences
 
 This fork integrates upstream `main` at commit
 [`71df0776d10b0f14382f230d25d64225125607f4`](https://github.com/tangency-labs/solidcraft/commit/71df0776d10b0f14382f230d25d64225125607f4),
