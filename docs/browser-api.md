@@ -77,6 +77,90 @@ await app.request("document.import", {text: kept.text, name: "Bracket"});
 The 16 MiB limit on parameters applies to `document.import`'s `text`. A design that links other
 design files keeps those links as paths; the files themselves are not in `text`.
 
+## Upstream update of 2026-12-11
+
+The fork merges [upstream `main` at `17ba9e9b98fcfbf75e4b5810364cddc29fbab70f`](https://github.com/tangency-labs/solidcraft/commit/17ba9e9b98fcfbf75e4b5810364cddc29fbab70f),
+retrieved on 2026-12-11 at 02:56 UTC. The previous fork build, `host-files-5`
+(`d98840316720f8b5290228dea69e893a08ceb123`), merged upstream `main` at
+`b88471d99479160f38f1a03433fa22d162006e48`. The latest stable release is
+[v0.60.2](https://github.com/tangency-labs/solidcraft/releases/tag/v0.60.2)
+(`f4a4d76596666b3144334aeb2e45bb6025b3a83d`), on a separate release branch;
+the selected `main` commit also declares `0.60.2`. The fork continues to track
+upstream `main`. The merge applied without conflicts.
+
+Both fork differences remain necessary. At the selected commit, upstream's
+[browser API](https://github.com/tangency-labs/solidcraft/blob/17ba9e9b98fcfbf75e4b5810364cddc29fbab70f/apps/solidcraft-web/src/api.rs)
+still has no `readFile` or `writeFile`, and neither `xtask/src/web_offline.rs`
+nor `packaging/web/package.sh` leaves out Trunk's `.trunk-lock`. The methods
+still build on the browser `vfs::read` and `vfs::insert` and on `disk::route`,
+whose signatures are unchanged. Upstream's new acknowledgement snapshots in
+`crates/io/src/vfs.rs` apply to writes that the host page stores (private
+storage and disk paths), not to the memory paths these methods accept.
+
+### Build of the 2026-12-11 archive
+
+The repository pins Rust 1.99.1 (`rust-toolchain.toml`). The build and the
+checks below used Rust `1.99.1 (58cf8f9c3 2026-10-13)` with Cargo `1.99.0`,
+Trunk `0.22.2`, wasm-bindgen `0.2.129` (from `Cargo.lock`) and `wasm-opt`
+version 133. `bash packaging/web/package.sh` built
+`solidcraft-web-0.60.2.zip` from `861b4b10eca926b2fffd6d0144bcfc9501d90703`.
+The archive (97 MB) has SHA-256
+`ad399b5431793365121cd1e7b180784bf36159331dbad2fe93579c7a9e10c54b`. It serves
+`solidcraft-web-9cde32ae134c29ff_bg.wasm`, SHA-256
+`4bf50b7e8d9628a6398d6cb0ed8b94fd452c7b544fc35d0b535de1f054b64725`.
+
+On the built site, `cargo xtask web-size --site dist/web` passed: 228,795,070
+raw and 81,303,198 gzip bytes, within the 256,000,000 and 90,000,000 byte
+budget in `xtask/web-size-budget.toml`. `cargo xtask web-api-test --site
+dist/web` passed, including the host-file scenario ("exported STEP read,
+written back and opened"), and `cargo xtask web-offline-test --site dist/web`
+passed all 20 scenarios.
+
+### Native validation on the 2026-12-11 source
+
+`cargo xtask ci --base 17ba9e9b98fcfbf75e4b5810364cddc29fbab70f` passed its
+first 16 steps, including formatting, the repository checks and
+`clippy -D warnings`. With a newer nightly toolchain instead of the pinned one,
+`rustfmt --check` reports three unformatted upstream files in `solidcore/`;
+with 1.99.1 upstream and the fork pass.
+
+The test step ran 37,161 tests, without the heavy tests that the merge queue
+runs: 37,148 passed and 13 failed, and the wasm32 check of 59 crates passed.
+Ten failures are on `tests/KNOWN_FAILING_TESTS`, and one listed test did not
+run. The other three failed for reasons in the test host:
+`snapshot_camera::linux_software_policy_finds_opengl_llvmpipe_without_vulkan_icd`
+found no software GPU adapter, and the two
+`agent_chat::discover::tests` that start a runtime write helper scripts that
+call `cat`, which the host does not provide at `/bin/cat` or on the test's
+`PATH`. Run alone on unmodified upstream `17ba9e9` with the same toolchain,
+these three failed with the same messages. None of the 13 tests is in code
+that the fork changes. Because the test step failed, `cargo xtask ci` did not reach its last
+step, `web-offline-test`, which passed when run on its own above.
+
+### Browser validation on the 2026-12-11 source
+
+Headless Chrome `158.0.8127.107` on Linux loaded the archive in a frame of a
+parent page with `?embed=editor`. The content policy allowed only the page's
+own origin, and every other host name failed to resolve. These checks passed:
+
+- The host page's theme import, a 20 × 10 × 5 mm box of 1,000 mm³ and 700 mm²,
+  undo and redo, refusal of a stale `document.saved` revision, an invalid
+  `document.import` that left both bodies in place, and a current
+  `document.saved` that cleared the dirty state.
+- `readFile` of a native file and of a STEP export, `writeFile` of both from
+  a typed array that another window created, at a non-zero offset, and
+  reopening each with the same volume and area.
+- Refusal of a missing file, of the downloads, private storage and disk paths,
+  and of a string instead of bytes.
+- Disposal, after which later requests were refused.
+
+New native designs write `solidcraft/88`. The previous build, `host-files-5`
+(`solidcraft/85`), opened the new native box and its STEP export with the same
+volume, and the new build opened the older build's native and STEP files.
+Newer geometry features may still exceed the older reader. There were no
+external requests, console errors, page exceptions or missing resources.
+These checks do not cover a host's storage or permissions.
+
 ## Upstream update of 2026-12-03
 
 The fork tracks [upstream `main` at `ba0189f952e1c9165557c3a3623f53a75763655c`](https://github.com/tangency-labs/solidcraft/commit/ba0189f952e1c9165557c3a3623f53a75763655c),
