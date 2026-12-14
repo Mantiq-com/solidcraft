@@ -77,6 +77,73 @@ await app.request("document.import", {text: kept.text, name: "Bracket"});
 The 16 MiB limit on parameters applies to `document.import`'s `text`. A design that links other
 design files keeps those links as paths; the files themselves are not in `text`.
 
+## Upstream update of 2026-12-14
+
+The fork tracks [upstream main at `dba1544d30b88baa5e99431781c3dd78ca497781`](https://github.com/tangency-labs/solidcraft/commit/dba1544d30b88baa5e99431781c3dd78ca497781).
+The latest stable release on 2026-12-14 was [v0.64.0](https://github.com/tangency-labs/solidcraft/releases/tag/v0.64.0)
+(`40189b920eb77d274d3266567b6ee34d5688bbdd`) on a separate release branch.
+Upstream's new rename checks apply to browser storage and disk files.
+Memory files still use the same virtual file system.
+
+| Fork change | Why the browser still needs it | When to remove it |
+| --- | --- | --- |
+| `apps/solidcraft-web/src/api.rs` and the host-file scenario in `xtask/src/web_offline_test.rs` | Upstream's JSON commands cannot transfer binary files to and from a host frame. | Verify that the host can read and write native and STEP bytes, including a subarray from another window, without access to private storage, downloads or disk handles. |
+| `xtask/src/web_offline.rs` and `packaging/web/package.sh` | Upstream includes Trunk's `.trunk-lock` when listing the final directory. This changes the offline manifest after staging. | Verify identical manifests before and after moving the build, an archive without the lock file and offline startup. |
+
+`bash packaging/web/package.sh` built the `host-files-7` candidate from
+`6b90a2a41325068315dfe7d30bbefd4ed1342880` with Rust 1.99.1, Trunk 0.22.2,
+wasm-bindgen 0.2.129 and wasm-opt 133. All 11 file hashes in the offline
+manifest for `0.64.0-b86b0d6bc556686c` matched the build.
+
+- `solidcraft-web-0.64.0.zip` SHA-256 `bb58454009777af138e6feaa1658599e3e45035913920ed38926a5adfce15a25`
+- `solidcraft-web-f79c4c404719be56_bg.wasm` SHA-256 `59ca786dd4fcd810c1c36a3ae2c1021a6a8a321b552ef50d11cdf476ceacf13b`
+
+`cargo xtask web-size --site dist/web` passed at 252,303,805 bytes raw
+and 88,891,443 bytes compressed. `cargo xtask web-offline-test --site dist/web`
+passed all 20 scenarios.
+
+Chrome 159 loaded the archive in a sandboxed frame with external requests
+blocked. Two runs with a click inside each frame passed. Without a click,
+Chrome reported a `focus-without-user-activation` policy violation on startup
+in both builds. The theme, undo, redo, stale and current save acknowledgements,
+invalid import, file restrictions and disposal checks passed. An attempted
+overwrite of a read-only file failed and left the edit dirty. Save As kept
+the original intact and the copy reopened with both bodies.
+
+The candidate and `host-files-6` (`861b4b10eca926b2fffd6d0144bcfc9501d90703`)
+read each other's native and STEP boxes at 1,000 mm³. The native format
+advanced from `solidcraft/88` to `solidcraft/92`. Keep the original designs
+for rollback. An older reader can space copies differently on a curved path,
+put a flipped offset on the other side or fail to extend two faces to meet.
+
+The standalone `cargo xtask web-api-test --site dist/web` passed with
+Chrome using SwiftShader, including STEP transfer, the CAD worker and
+restoring the view after reopening. With default headless settings the
+page reported no WebGPU or WebGL2 backend. Both the full check and its
+`--smoke` startup probe timed out in that configuration.
+
+### Native validation on the 2026-12-14 source
+
+`cargo xtask ci --base dba1544d30b88baa5e99431781c3dd78ca497781`
+passed the first 16 steps through Clippy, the doc tests and the WebAssembly
+check of 59 crates. Step 17 failed with 38,962 of 38,981 tests passing.
+The offline manifest test passed. The separate offline run above covers
+the last step.
+
+All 19 failures reproduced at the same source locations on an unmodified
+checkout of the selected upstream commit with the same CI profile.
+
+- Nine geometry failures appear in `tests/KNOWN_FAILING_TESTS`.
+- The runtime probes at `crates/ui-egui/src/agent_chat/discover.rs:613`
+  and `:1051` need `/bin/cat` or `cat` on the test's restricted search
+  path. Neither was available.
+- Seven path rendering checks failed on llvmpipe over Vulkan, at
+  `crates/gpu/src/path/tests.rs` lines 1933, 3484, 5542, 7153 and 7268
+  and `crates/gpu/src/path/optical_media_tests.rs` lines 76 and 235.
+  At line 765 a GPU submission timed out. That test process stayed alive
+  after the error and required SIGTERM on both checkouts. Both runs
+  counted it as a failure.
+
 ## Upstream update of 2026-12-11
 
 The fork merges [upstream `main` at `17ba9e9b98fcfbf75e4b5810364cddc29fbab70f`](https://github.com/tangency-labs/solidcraft/commit/17ba9e9b98fcfbf75e4b5810364cddc29fbab70f),
