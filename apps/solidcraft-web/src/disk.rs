@@ -15,6 +15,8 @@ pub const PREFIX: &str = "/disk/";
 pub const OPFS_PREFIX: &str = "/opfs/";
 /// Paths written here are handed to the user as downloads.
 pub const DOWNLOADS_PREFIX: &str = "/downloads/";
+/// Files kept in memory for the page that embeds the app, which reads them back with `readFile`.
+pub const HOST_PREFIX: &str = "/host/";
 
 /// Where what a command wrote to an engine path goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,14 +45,15 @@ pub fn route(path: &str) -> WriteTo {
     }
 }
 
-/// A design save needs a persistent destination. Disk handles are resolved by
-/// the asynchronous writer, including handles recalled from IndexedDB.
+/// A design save needs a persistent destination, or a file for the page that embeds the app, which
+/// stores the design itself. Disk handles are resolved by the asynchronous writer, including
+/// handles recalled from IndexedDB.
 pub fn design_save_route(path: &str) -> Result<WriteTo, &'static str> {
     let target = route(path);
     let valid = match target {
         WriteTo::Opfs => path.strip_prefix(OPFS_PREFIX).is_some_and(|name| !name.is_empty() && !name.contains('/')),
         WriteTo::Disk | WriteTo::Download => true,
-        WriteTo::Memory => false,
+        WriteTo::Memory => path.strip_prefix(HOST_PREFIX).is_some_and(|name| !name.is_empty() && !name.ends_with('/')),
     };
     if valid { Ok(route(path)) } else { Err("this browser cannot keep a design at that path; use Save As to choose a file") }
 }
@@ -797,6 +800,17 @@ mod tests {
         // is actually remembered. Do not reject handles just because they have
         // not yet been recalled from IndexedDB.
         assert_eq!(design_save_route("/disk/unknown/part.sc"), Ok(WriteTo::Disk));
+    }
+
+    /// The page that embeds the app reads the design back from memory and stores it itself.
+    #[test]
+    fn design_saves_accept_files_under_the_host_folder_only() {
+        for path in ["/host/part.sc", "/host/edited/part.sc"] {
+            assert_eq!(design_save_route(path), Ok(WriteTo::Memory), "{path}");
+        }
+        for path in ["/host", "/host/", "/host/edited/", "/hosted/part.sc", "/upload/host/part.sc"] {
+            assert!(design_save_route(path).is_err(), "{path}");
+        }
     }
 
     #[test]

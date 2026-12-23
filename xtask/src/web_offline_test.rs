@@ -899,9 +899,21 @@ const API_TEST: &str = r#"(async () => {
     await rejects(() => app.readFile('/downloads/box.step'), 'memory paths');
     await rejects(() => app.writeFile('/opfs/host.step', step), 'memory paths');
     await rejects(() => app.writeFile('/host/text.step', 'ISO-10303-21;'), 'Uint8Array');
+    // A page that keeps the designs itself saves one to memory, reads it and puts it back. The
+    // picture needs the saved container: an exported design is plain JSON, which can't hold it.
+    const blank = Object.assign(document.createElement('canvas'), {width: 4, height: 2});
+    const picture = await new Promise(resolve => blank.toBlob(resolve));
+    await app.writeFile('/host/picture.png', new Uint8Array(await picture.arrayBuffer()));
+    await app.execute('canvas.insert', {path: '/host/picture.png', plane: 'XY', width: 40});
+    await app.execute('file.save', {path: '/host/edited/box.sc'});
+    await app.writeFile('/host/again.sc', await app.readFile('/host/edited/box.sc'));
+    await app.execute('doc.open', {path: '/host/again.sc'});
+    check((await app.inspect({measure: true})).bodies.some(body => Math.abs(body.volume_mm3 - 6000) < 0.01), 'a design saved for the host opens with its body');
+    check((await app.execute('browser.find', {kinds: ['canvas']})).total === 1, 'a design saved for the host opens with its picture');
     return {commands: 'discovered', bodies: [0, 1, 0, 1], errors: 'rejected', queue: '256 completed, 1 rejected',
         dxf: 'omit and dashed exported; dialog download checked', linked: 'source opened from browser storage',
         host_files: 'exported STEP read, written back and opened',
+        host_designs: 'design with a picture saved, written back and opened',
         host: 'exported, saved and imported back'};
 })()"#;
 
