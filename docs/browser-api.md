@@ -56,7 +56,12 @@ the browser host's limitations; this API does not grant desktop filesystem or wi
 
 Call `file.save` and `file.save_as` with standalone `solidcraft.execute` requests. For a file in
 browser storage or on the computer, the promise settles after the host finishes writing.
-Explicit virtual paths such as `/upload/` stay in memory for the current page.
+
+A design can also be saved under `/host/`, such as `/host/edited/part.sc`. It stays in memory for
+the current page, and the app counts it as saved, so the page must read it with `readFile` and
+store it. A saved design is a complete design file: unlike the JSON from `file.export` or
+`document.export`, it can hold pictures, point clouds, render textures and plugin files. Every
+other memory path, such as `/upload/`, is refused for a design, because nothing would keep it.
 
 ## A host page that keeps the designs
 
@@ -76,6 +81,17 @@ await app.request("document.import", {text: kept.text, name: "Bracket"});
 
 The 16 MiB limit on parameters applies to `document.import`'s `text`. A design that links other
 design files keeps those links as paths; the files themselves are not in `text`.
+
+## Fork difference: design saves under `/host/`
+
+Upstream's `design_save_route` in
+[`apps/solidcraft-web/src/disk.rs`](../apps/solidcraft-web/src/disk.rs) refuses to save a design to
+any memory path, so that a person never believes a design is kept when it is not. An embedding page
+that keeps design files itself then has no way to get a complete one: `file.export` and
+`document.export` write JSON and refuse a design that holds binary data. The fork therefore accepts
+file paths under `/host/`, and only those. The unit tests in `disk.rs` and the host file scenario of
+`cargo xtask web-api-test` cover it. Remove the difference when upstream offers an embedding page the
+bytes of a saved design.
 
 ## Upstream update of 2026-12-14
 
