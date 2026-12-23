@@ -93,6 +93,78 @@ file paths under `/host/`, and only those. The unit tests in `disk.rs` and the h
 `cargo xtask web-api-test` cover it. Remove the difference when upstream offers an embedding page the
 bytes of a saved design.
 
+## Upstream update of 2026-12-23
+
+The fork tracks [upstream main at `6ceaa0cdf681152afb38a528d8a3fc5e9b6976fe`](https://github.com/tangency-labs/solidcraft/commit/6ceaa0cdf681152afb38a528d8a3fc5e9b6976fe),
+which declares version 0.70.0. The latest stable release on 2026-12-23 was
+[v0.70.0](https://github.com/tangency-labs/solidcraft/releases/tag/v0.70.0)
+(`95b0baf0e9a8b2d2971ccb85f566b28e2ab82590`) on a separate release branch.
+The fork's changes to the files below are the same lines as in `host-files-8`
+(`ca1121a24aaa7cef7f9198a17cd52c9d1c1324e6`).
+
+| Fork change | Why the browser still needs it | When to remove it |
+| --- | --- | --- |
+| `apps/solidcraft-web/src/api.rs` and the host-file scenario in `xtask/src/web_offline_test.rs` | Upstream's JSON commands cannot transfer binary files to and from a host frame. | Verify that the host can read and write native and STEP bytes, including a subarray from another window, without access to private storage, downloads or disk handles. |
+| `apps/solidcraft-web/src/disk.rs` | Upstream refuses to save a design to any memory path. See [design saves under `/host/`](#fork-difference-design-saves-under-host). | Verify that an embedding page can get the bytes of a saved design that holds a picture. |
+| `xtask/src/web_offline.rs` and `packaging/web/package.sh` | Upstream includes Trunk's `.trunk-lock` when listing the final directory. This changes the offline manifest after staging. | Verify identical manifests before and after moving the build, an archive without the lock file and offline startup. |
+
+These commands built the `host-files-9` candidate from
+`2bc670fda67846dd44fe6cf6596cd6311cc83643` with Rust 1.99.1, Trunk 0.22.3,
+wasm-bindgen 0.2.129 and wasm-opt 133. The features leave out usage
+statistics, and the Wasm file does not contain their endpoint.
+
+```sh
+(cd apps/solidcraft-web && trunk build --release --no-default-features --features profile,mesh-convert,cadir,solidcore)
+bash packaging/web/package.sh --skip-build
+```
+
+- `solidcraft-web-0.70.0.zip` SHA-256 `b9236122e8317d019c9bd2670424705bfe9502766642617893e7f8b35637b4e3`
+- `solidcraft-web-950936f93a8ac522_bg.wasm` SHA-256 `f5b6f4d241f6e6477ec1fd2291646d5894537a04dc41c5a8bbb13600d0485e41`
+
+`cargo xtask web-size --site dist/web` passed at 270,642,578 bytes raw and
+98,108,343 bytes compressed. It warned that the Wasm file reaches Chromium's
+cache limit of 256 MiB for private windows, so the offline installation can fail
+there. `cargo xtask web-offline-test --site dist/web` passed all 20 scenarios,
+and `cargo xtask web-api-test --site dist/web` passed with SwiftShader.
+
+Chrome 159 ran this build and `host-files-8` through the same steps in a frame of
+the same origin, with external requests blocked: a parameter, a box, a fillet and
+an extruded sketch, undo and redo, a picture, two saves with an edit between, and
+STEP, IGES and STL files. Stale save acknowledgements, damaged designs, private
+paths and an overwrite of a read-only file were refused. The page theme's colours
+were applied, but both builds refused its font: `crates/sketch/src/fonts.rs` reads
+font files with `std::fs`, which finds no file in a browser.
+
+The native format advanced from `solidcraft/92` to `solidcraft/100`. The two builds
+read each other's designs with the same volumes and could still change their
+parameters. `host-files-8` opens a newer design with the notice "Saved by a newer
+SolidCraft (format 100, this version reads up to 92)" and keeps most of the data it
+does not know. It can still build some features differently: it reads the bare
+lengths of construction planes and sheet metal rules in millimetres, and ignores
+reversed axes, chamfer corners and thread starts on a face. Keep the original
+designs for rollback.
+
+### Native validation on the 2026-12-23 source
+
+`cargo xtask ci --base 6ceaa0cdf681152afb38a528d8a3fc5e9b6976fe` passed the first
+16 steps through Clippy. A time limit of 50 minutes then stopped it during the
+tests, so the tests and the WebAssembly check ran separately. The WebAssembly check
+passed for 61 crates, and 44,571 of 44,582 tests passed.
+
+All 11 failures reproduced on an unmodified checkout of the selected upstream
+commit with the same CI profile.
+
+- Five geometry failures appear in `tests/KNOWN_FAILING_TESTS`.
+- Three tests need programs that this machine does not have where they look:
+  `/bin/cat`, or `cat` on a restricted search path, at
+  `crates/ui-egui/src/agent_chat/discover.rs:613` and `:1051`, and `/bin/sleep` or
+  `/usr/bin/sleep` at `crates/ui-egui/src/update/tests.rs:2325`.
+- Two path rendering checks failed on llvmpipe over Vulkan, at
+  `crates/gpu/src/path/tests.rs` lines 926 and 5553.
+- `app_geometry::tests::the_workspace_has_no_new_app_geometry` compares with the
+  local `origin/main`, which is the fork's older branch.
+  `cargo xtask app-geometry` passed with the merged upstream commit as its base.
+
 ## Upstream update of 2026-12-14
 
 The fork tracks [upstream main at `dba1544d30b88baa5e99431781c3dd78ca497781`](https://github.com/tangency-labs/solidcraft/commit/dba1544d30b88baa5e99431781c3dd78ca497781).
