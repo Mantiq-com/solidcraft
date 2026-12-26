@@ -56,6 +56,8 @@ pub struct ToolbarCustom {
     pub customizing: bool,
     /// The application-bar editor is open (not kept).
     pub app_bar_customizing: bool,
+    /// Application-bar items the page around the app shows itself (`ui.appBar`; not kept).
+    pub host_hidden: Vec<String>,
     /// The window asks whether to reset every tab (#11471; not kept).
     pub confirm_reset_all: bool,
 }

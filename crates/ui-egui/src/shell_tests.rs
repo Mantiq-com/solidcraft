@@ -1710,6 +1710,33 @@ fn embed_editor_keeps_the_ribbon_and_leaves_files_to_the_host() {
     assert!(h.app.session.doc.features.is_empty(), "Ctrl+Z undoes in the embed too");
 }
 
+#[test]
+fn a_host_page_hides_the_bar_items_it_shows_itself_for_this_run_only() {
+    let mut h = Harness::new();
+    h.app.home.open = false;
+    h.call("ui.resize", json!({"width":1600,"height":1000}));
+    h.settle();
+    assert!(rect_of("appbar:save").is_some(), "the full app has its Save button");
+    let saved = h.app.toolbar_custom.prefs();
+
+    let reply = h.call("ui.appBar", json!({"hide":["save"]}));
+    assert_eq!(reply["result"], json!({"hide":["save"]}), "{reply}");
+    h.settle();
+    assert!(rect_of("appbar:save").is_none());
+    assert!(rect_of("appbar:file").is_some() && rect_of("appbar:undo").is_some(), "the other items stay");
+    assert_eq!(h.app.toolbar_custom.prefs(), saved, "the person's own layout is not changed");
+
+    // File is always reachable, and an item this version does not have is a mistake of the page.
+    for bad in [json!({"hide":["file"]}), json!({"hide":["no-such-item"]}), json!({"hide":"save"}), json!({"hide":[1]})] {
+        assert_eq!(h.call("ui.appBar", bad.clone())["ok"], false, "{bad}");
+    }
+    assert_eq!(h.call("ui.appBar", json!({}))["result"], json!({"hide":["save"]}), "a refused list changes nothing");
+
+    h.call("ui.appBar", json!({"hide":[]}));
+    h.settle();
+    assert!(rect_of("appbar:save").is_some());
+}
+
 /// A design with a finished sketch nothing uses yet, so Extrude opens ready for OK.
 fn sketched(h: &mut Harness) {
     h.app.run("sketch.create", json!({"plane":"XY"})).unwrap();

@@ -1358,6 +1358,7 @@ fn dispatch(app: &mut SolveApp, ctx: &egui::Context, method: &str, p: &Value, in
         // What the MCP server bridged to this app shapes its output with (Preferences › AI).
         "mcp.options" => ok(json!({"compact": app.preferences.mcp_compact})),
         "ui.messages" => ok(crate::messages::control(app, p)),
+        "ui.appBar" => wrap(crate::app_bar_custom::host_request(app, p)),
         "ui.inspect" => ui_inspect(app),
         "ui.describe" => with(p, |q| wrap(app.describe_modules(ctx, q))),
         "ui.file" => with(p, |q| ui_file(app, q)),

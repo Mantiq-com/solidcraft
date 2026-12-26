@@ -93,6 +93,20 @@ file paths under `/host/`, and only those. The unit tests in `disk.rs` and the h
 `cargo xtask web-api-test` cover it. Remove the difference when upstream offers an embedding page the
 bytes of a saved design.
 
+## Fork difference: a page hides items of the application bar
+
+A page that saves the design itself shows its own Save button, so the one in the application bar is
+a second one. Upstream offers a page only `?embed=editor`, which removes the whole bar with File, Undo
+and Redo. The fork adds the control method `ui.appBar`:
+
+```js
+await app.request("ui.appBar", {hide: ["save"]});
+```
+
+The item is hidden until the page closes, and the layout the person saved stays as it is. Ctrl+S and
+File › Save keep working. `ui.appBar` is in `crates/ui-egui/src/app_bar_custom.rs`, and a test in
+`shell_tests.rs` covers it. Remove the difference when upstream lets a page hide single items.
+
 ## Upstream update of 2026-12-23
 
 The fork tracks [upstream main at `6ceaa0cdf681152afb38a528d8a3fc5e9b6976fe`](https://github.com/tangency-labs/solidcraft/commit/6ceaa0cdf681152afb38a528d8a3fc5e9b6976fe),

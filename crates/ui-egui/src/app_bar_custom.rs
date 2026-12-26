@@ -142,12 +142,35 @@ pub(crate) fn preview(app: &SolveApp, ctx: &egui::Context) -> Layout {
             layout.set_shown(&drag.id, false, &defaults);
         }
     }
+    for id in &app.toolbar_custom.host_hidden {
+        layout.set_shown(id, false, &defaults(app));
+    }
     for id in ["donate", "discord"] {
         if locked(app, id) {
             layout.set_shown(id, true, &defaults(app));
         }
     }
     layout
+}
+
+/// `ui.appBar`: `hide?` replaces the list of items left out of the bar for this run. The saved
+/// layout stays as the person arranged it, so another page or the full app shows them again.
+pub(crate) fn host_request(app: &mut SolveApp, p: &Value) -> Result<Value, String> {
+    if let Some(hide) = p.get("hide") {
+        let ids = hide.as_array().ok_or("`hide` must be a list of application bar items")?;
+        let mut hidden: Vec<String> = Vec::new();
+        for id in ids {
+            let id = id.as_str().ok_or("`hide` must be a list of application bar items")?;
+            if !app_bar_items::can_remove(id) || !app.toolbar_custom.app_bar.editable(id) {
+                return Err(format!("the application bar has no item `{id}` that can be hidden"));
+            }
+            if !hidden.iter().any(|h| h == id) {
+                hidden.push(id.to_string());
+            }
+        }
+        app.toolbar_custom.host_hidden = hidden;
+    }
+    Ok(json!({"hide": app.toolbar_custom.host_hidden}))
 }
 fn spring(ctx: &egui::Context, drag: &Drag) {
     let started = ctx.input(|i| i.time);
