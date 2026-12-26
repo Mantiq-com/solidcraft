@@ -107,6 +107,31 @@ The item is hidden until the page closes, and the layout the person saved stays 
 File › Save keep working. `ui.appBar` is in `crates/ui-egui/src/app_bar_custom.rs`, and a test in
 `shell_tests.rs` covers it. Remove the difference when upstream lets a page hide single items.
 
+### Build `host-files-10`
+
+`host-files-10` is `host-files-9` with this method. The upstream commit and the design format are the
+same, so a rollback to `host-files-9` only brings the Save button back. It was built from
+`c021bef22cdba440ec08b1d3f37f0f98544f96d9` with the tools and commands of the
+[`host-files-9` build](#upstream-update-of-2026-12-23).
+
+- `solidcraft-web-0.70.0.zip` SHA-256 `00755071ff167ec82eb9583701ec28ae888f64d334079754a39b6e4dc9f77f5d`
+- `solidcraft-web-8f5d9b0558872c96_bg.wasm` SHA-256 `5554662c60b1b9d4b548be7187a430b31989471db3d01493125dc174d9693e68`
+
+`cargo xtask web-size --site dist/web` passed at 270,639,204 bytes raw and 98,101,898 bytes
+compressed, with the same warning about private windows. `cargo xtask web-offline-test --site
+dist/web` passed, and `cargo xtask web-api-test --site dist/web` passed with SwiftShader.
+
+A page framed both builds from the same origin in headless Chrome with SwiftShader.
+`host-files-9` refused `ui.appBar` as an unknown method. `host-files-10` hid Save, kept File, Undo
+and Redo, kept Save hidden after `doc.open`, and refused to hide `file`. After the page was opened
+again, the Save button was back.
+
+`cargo xtask fast --base 26d260dd121f2f611da740fb08655622ad727e66` passed formatting and
+`clippy -D warnings`, and 12,607 of 12,610 tests passed. The other three need programs at `/bin` or
+`/usr/bin` that the test host does not have, and fail there on the base commit as well: the two
+`agent_chat::discover::tests` that start a runtime, and
+`update::tests::a_running_mcp_server_holding_the_installation_is_closed_and_a_window_is_left_alone`.
+
 ## Upstream update of 2026-12-23
 
 The fork tracks [upstream main at `6ceaa0cdf681152afb38a528d8a3fc5e9b6976fe`](https://github.com/tangency-labs/solidcraft/commit/6ceaa0cdf681152afb38a528d8a3fc5e9b6976fe),
