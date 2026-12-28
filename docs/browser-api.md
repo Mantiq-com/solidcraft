@@ -56,6 +56,8 @@ the browser host's limitations; this API does not grant desktop filesystem or wi
 
 Call `file.save` and `file.save_as` with standalone `solidcraft.execute` requests. For a file in
 browser storage or on the computer, the promise settles after the host finishes writing.
+The app refuses to save or export to its own files in browser storage, including
+`/opfs/recovery.sc` and the copies it keeps of unsaved designs.
 
 A design can also be saved under `/host/`, such as `/host/edited/part.sc`. It stays in memory for
 the current page, and the app counts it as saved, so the page must read it with `readFile` and
