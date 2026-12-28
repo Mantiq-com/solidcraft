@@ -134,6 +134,52 @@ again, the Save button was back.
 `agent_chat::discover::tests` that start a runtime, and
 `update::tests::a_running_mcp_server_holding_the_installation_is_closed_and_a_window_is_left_alone`.
 
+## Upstream update of 2026-12-28
+
+The `host-files-11` candidate uses fork commit `31fcd834ed937f51524bf935cb80f808ee5fa0fa` on
+[upstream main](https://github.com/tangency-labs/solidcraft/commit/24647a6a4dbe1634a59d02c69b86a94bed9b70d2)
+(`24647a6a4dbe1634a59d02c69b86a94bed9b70d2`). It reports 0.76.0. The
+[v0.76.0 release](https://github.com/tangency-labs/solidcraft/releases/tag/v0.76.0)
+(`3aa20ac35a1bfc89460ce4aa8a596d3f2159d798`) is on a separate branch.
+
+| Fork code | What to verify before removing it |
+| --- | --- |
+| Web API and host-file tests | A parent window can transfer a typed array slice, read back native and STEP files and cannot reach private storage, disk handles or downloads. Upstream commands carry JSON. |
+| Browser disk | Saving under `/host/` returns the full design including pictures. Upstream still refuses memory paths for design saves. Its new `/upload/` handling stays separate. |
+| App bar and control handler | A page can hide Save, Donate and Discord independently without losing the other controls. The upstream bar has no equivalent host command. |
+| Offline manifest and ZIP script | Staging and installation list the same files and the archive omits Trunk's temporary lock. Upstream still includes the lock when present. |
+
+From `apps/solidcraft-web`, run
+`trunk build --release --no-default-features --features profile,mesh-convert,cadir,solidcore`
+to leave usage statistics out. Run `bash packaging/web/package.sh --skip-build` from
+the repository root. The candidate's checksums are
+
+- `solidcraft-web-0.76.0.zip` SHA-256 `9831dd4b748fa2de1e135cc20549a2d635b79ed977aa3b6f073f9b53d3a6eb9b`
+- `solidcraft-web-d6bff6a875a76054_bg.wasm` SHA-256 `150a842013b1cad2bd315b4d8c71f8f8c982bc6e75197b5724ac7191f2e7b58c`
+
+The module includes the fork commit. All 11 files matched the offline manifest.
+The browser checks `cargo xtask web-size --site dist/web`,
+`cargo xtask web-offline-test --site dist/web` (23 scenarios) and
+`cargo xtask web-api-test --site dist/web` passed. The module measures
+299,766,881 bytes raw and 109,423,236 bytes with gzip. Offline installation
+may fail in private Chromium windows because their cache limit is 256 MiB.
+
+In Chrome, a same-origin parent opened, edited and saved a two-body design with a picture.
+Both builds reopened each other's native and STEP files and could edit the native
+parameter again. Undo, redo, the preview and protection against stale save replies
+worked. An upgrade and a rollback at the same URL each started the expected version.
+
+The comparison with `host-files-10` flagged four changes. A supplied font now
+loads and becomes the active font. A missing font is still refused. The message
+for a bad import changed and the open design stayed intact. The STL export used
+1,278 triangles instead of 1,348. Both meshes were closed with identical bounds
+and a volume of 1,698.910 cubic millimetres to three decimal places.
+
+**Keep the original design files for rollback.** This build writes format 106 with
+`rib-growth` pending. `host-files-10` reads up to 100. It warned on the test file
+and preserved the picture and geometry through a save. It can rebuild a rib in
+a different direction when a file uses the new growth setting.
+
 ## Upstream update of 2026-12-23
 
 The fork tracks [upstream main at `6ceaa0cdf681152afb38a528d8a3fc5e9b6976fe`](https://github.com/tangency-labs/solidcraft/commit/6ceaa0cdf681152afb38a528d8a3fc5e9b6976fe),
